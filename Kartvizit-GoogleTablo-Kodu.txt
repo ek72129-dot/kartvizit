@@ -1,0 +1,81 @@
+/**
+ * Kartvizit Tarayıcı → Google E-Tablolar
+ * Bu kodu Google E-Tablosunda: Uzantılar → Apps Script içine yapıştırın.
+ * Sonra: Dağıt → Yeni dağıtım → Web uygulaması
+ *   - Şu kullanıcı olarak çalıştır: Ben
+ *   - Erişimi olan: Herkes
+ */
+
+// PIN: uygulamayı kullanacak kişilere sen söyleyeceksin. Bu kod gizlidir, GitHub'da görünmez.
+// En az 6 karakter; Türkçe karakter, boşluk ve tırnak kullanma.
+const PIN = 'BURAYA-PIN-YAZ';
+const SHEET_NAME = 'Kartvizitler';
+
+const HEAD = ['ID', 'Kayıt Zamanı', 'Ekleyen', 'Ad', 'Soyad', 'Şirket', 'Unvan',
+  'Cep Telefonu', 'Dahili', 'Sabit Hat', 'E-posta', 'Adres', 'İl', 'İlçe', 'Websitesi'];
+const KEYS = ['id', 'zaman', 'Ekleyen', 'Ad', 'Soyad', 'Sirket', 'Unvan',
+  'Telefon', 'Dahili', 'SabitHat', 'Eposta', 'Adres', 'Il', 'Ilce', 'Web'];
+
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const data = JSON.parse(e.postData.contents);
+    // Yanlış PIN denemelerini sınırla: 10 dakikada 20 yanlış denemeden sonra kilitle
+    const cache = CacheService.getScriptCache();
+    const fails = Number(cache.get('fails') || 0);
+    if (fails >= 20) return out({ ok: false, error: 'kilitli' });
+    if (PIN === 'BURAYA-PIN-YAZ' || String(data.secret) !== PIN) {
+      cache.put('fails', String(fails + 1), 600);
+      return out({ ok: false, error: 'yetkisiz' });
+    }
+
+    const sh = getSheet();
+    const cards = Array.isArray(data.cards) ? data.cards : [];
+    const last = sh.getLastRow();
+    const ids = last > 1 ? sh.getRange(2, 1, last - 1, 1).getValues().map(r => String(r[0])) : [];
+
+    cards.forEach(c => {
+      const row = KEYS.map(k => k === 'zaman' ? new Date() : String(c[k] == null ? '' : c[k]));
+      const i = ids.indexOf(String(c.id));
+      if (i >= 0) {
+        // Aynı kart düzenlenip tekrar gönderildiyse satırı güncelle, ilk kayıt zamanını koru
+        row[1] = sh.getRange(i + 2, 2).getValue();
+        sh.getRange(i + 2, 1, 1, row.length).setValues([row]);
+      } else {
+        sh.appendRow(row);
+        ids.push(String(c.id));
+      }
+    });
+    return out({ ok: true, count: cards.length });
+  } catch (err) {
+    return out({ ok: false, error: String(err) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Bağlantıyı tarayıcıdan denemek için
+function doGet() {
+  return out({ ok: true, mesaj: 'Kartvizit servisi çalışıyor' });
+}
+
+function getSheet() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(SHEET_NAME);
+  if (!sh) sh = ss.insertSheet(SHEET_NAME);
+  if (sh.getLastRow() === 0) {
+    sh.appendRow(HEAD);
+    sh.setFrozenRows(1);
+    sh.getRange(1, 1, 1, HEAD.length).setFontWeight('bold').setBackground('#002855').setFontColor('#ffffff');
+    // Telefon numaralarındaki baştaki 0 kaybolmasın diye metin biçimi
+    sh.getRange('A:O').setNumberFormat('@');
+    sh.getRange('B:B').setNumberFormat('dd.mm.yyyy hh:mm');
+    sh.setColumnWidths(1, HEAD.length, 140);
+  }
+  return sh;
+}
+
+function out(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
