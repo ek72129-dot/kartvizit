@@ -158,6 +158,7 @@ button:disabled{opacity:.5;cursor:default}
     <details class="set" id="set">
       <summary>Ayarlar <span id="setst"></span></summary>
       <label class="f"><span>Adın (tabloda "Ekleyen" sütununa yazılır)</span><input id="me" autocomplete="name" placeholder="Örn. Emre"></label>
+      <label class="f"><span>PIN (yöneticiden al)</span><input id="pin" type="password" autocomplete="off" inputmode="text" placeholder="••••••"></label>
       <label class="f"><span>Google Tablo bağlantısı (…/exec ile biter)</span><textarea id="surl" rows="2" placeholder="https://script.google.com/macros/s/…/exec"></textarea></label>
       <div class="acts"><button class="pri" type="button" id="setsave">Ayarları kaydet</button><button class="sec" type="button" id="settest">Bağlantıyı dene</button></div>
       <p class="tmsg" id="setmsg" role="status"></p>
@@ -179,13 +180,12 @@ button:disabled{opacity:.5;cursor:default}
 <script src="parse.js"></script>
 <script>
 {
-// ▼▼ Kurulumda bu iki satırı doldur: Google Apps Script web uygulaması adresi ve şifre ▼▼
-const SHEET_URL = 'https://script.google.com/macros/s/AKfycbwFJWphXRmK9BwHE1suCa66rmIgUVGFmM0OKjwufIKJD-aPZ0Jv_Bu23GYiS0vMkxkM/exec';
-const SECRET = 'Smw2026Kart7841';
-// ▲▲ --------------------------------------------------------------------------------- ▲▲
+// ▼▼ Kurulumda doldur: Google Apps Script web uygulaması adresi (PIN buraya yazılmaz) ▼▼
+const SHEET_URL = '';
+// ▲▲ ------------------------------------------------------------------------------- ▲▲
 const F=['Ad','Sirket','Unvan','Telefon','Eposta','Adres','Web','SabitHat','Dahili','Soyad','Il','Ilce'];
 const COLS=['Ad','Soyad','Sirket','Unvan','Telefon','Dahili','SabitHat','Eposta','Adres','Il','Ilce','Web'],XCOLS=[...COLS,'Tarih'];
-const LS='kartvizitler',LU='kartvizitler_url',LM='kartvizitler_me';
+const LS='kartvizitler',LU='kartvizitler_url',LM='kartvizitler_me',LP='kartvizitler_pin';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fullName=r=>[r.Ad,r.Soyad].filter(Boolean).join(' ');
@@ -197,15 +197,17 @@ const get=(k,d='')=>{try{return localStorage.getItem(k)??d}catch{return d}};
 const put=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
 let rows=[],editId=null,filt='all',pendingDup=null,worker=null,showAll=false,syncing=false;
 try{rows=JSON.parse(get(LS,'[]'))}catch{rows=[]}
-let url=SHEET_URL||get(LU),me=get(LM);
+let url=SHEET_URL||get(LU),me=get(LM),pin=get(LP);
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(rows))}catch{status('Telefon hafızasına yazılamadı.',true)}};
 const curVals=()=>{const o={};F.forEach(k=>o[k]=$(k).value.trim());return o};
 
 function showSet(){
-  $('setst').textContent=!url?'· Google tablo bağlı değil':!me?'· adını yaz':'· hazır';
+  $('setst').textContent=!url?'· Google tablo bağlı değil':!me?'· adını yaz':!pin?'· PIN gir':'· hazır';
+  if(SHEET_URL)$('surl').closest('label').hidden=true;
   if(document.activeElement!==$('surl'))$('surl').value=url;
   if(document.activeElement!==$('me'))$('me').value=me;
-  if(!url||!me)$('set').open=true;
+  if(document.activeElement!==$('pin'))$('pin').value=pin;
+  if(!url||!me||!pin)$('set').open=true;
 }
 function render(){
   const q=low($('q').value);
@@ -225,7 +227,7 @@ function render(){
   +(lim?`<button class="sec more" type="button" data-all="1">Tümünü göster (${vis.length})</button>`:(showAll&&vis.length>2&&!q&&filt==='all'?`<button class="sec more" type="button" data-all="0">Sadece son 2 kartı göster</button>`:''));
   const n=rows.filter(r=>!r.sent).length;
   $('pend').hidden=!n||!url;
-  $('pendt').textContent=syncing?'Gönderiliyor…':n+' kart tabloya gönderilmeyi bekliyor';
+  $('pendt').textContent=syncing?'Gönderiliyor…':!pin?n+' kart bekliyor · Ayarlar\'dan PIN gir':n+' kart tabloya gönderilmeyi bekliyor';
   $('syncnow').disabled=syncing;
 }
 function fill(o){F.forEach(k=>{$(k).value=o[k]||''})}
@@ -247,15 +249,16 @@ async function post(body){
   }
 }
 async function sync(){
-  if(syncing||!url||!navigator.onLine)return;
+  if(syncing||!url||!pin||!navigator.onLine)return;
   const batch=rows.filter(r=>!r.sent);if(!batch.length)return;
   syncing=true;render();
   try{
-    await post({secret:SECRET,cards:batch.map(r=>({id:r.id,Ekleyen:r.by||me,...Object.fromEntries(F.map(k=>[k,r[k]||'']))}))});
+    await post({secret:pin,cards:batch.map(r=>({id:r.id,Ekleyen:r.by||me,...Object.fromEntries(F.map(k=>[k,r[k]||'']))}))});
     const ids=new Set(batch.map(r=>r.id));rows.forEach(r=>{if(ids.has(r.id))r.sent=true});save();
     status(batch.length===1?'Kart tabloya gönderildi ✓':batch.length+' kart tabloya gönderildi ✓');
   }catch(err){
-    status(err&&err.message==='yetkisiz'?'Tablo şifreyi kabul etmedi. Apps Script\'teki SECRET ile uygulamadaki aynı olmalı.':'Tabloya gönderilemedi; kartlar telefonda bekliyor, sonra tekrar denenecek.',true);
+    if(err&&err.message==='yetkisiz'){$('set').open=true;$('pin').focus()}
+    status(err&&err.message==='yetkisiz'?'PIN yanlış. Ayarlar\'dan doğru PIN\'i gir; kartlar telefonda bekliyor.':err&&err.message==='kilitli'?'Çok fazla yanlış PIN denemesi. 10 dakika sonra tekrar dene.':'Tabloya gönderilemedi; kartlar telefonda bekliyor, sonra tekrar denenecek.',true);
   }finally{syncing=false;render()}
 }
 addEventListener('online',sync);
@@ -332,9 +335,11 @@ $('list').addEventListener('click',e=>{
 // --- Ayarlar ---
 $('setsave').addEventListener('click',()=>{
   const m=$('setmsg'),say=(t,e)=>{m.textContent=t;m.className='tmsg'+(e?' err':'')};
-  const v=$('surl').value.trim().replace(/\s+/g,''),n=$('me').value.trim();
+  const v=$('surl').value.trim().replace(/\s+/g,''),n=$('me').value.trim(),pn=$('pin').value.trim();
   if(v&&!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(v)){say('Bağlantı https://script.google.com/macros/s/…/exec biçiminde olmalı. Apps Script\'te "Dağıt → Yeni dağıtım" sonrası verilen Web uygulaması URL\'sini kopyala.',true);return}
   if(!n){say('Adını yaz; tabloda kartı kimin eklediği görünsün.',true);return}
+  if(!pn){say('PIN\'i gir. PIN\'i uygulamanın yöneticisinden alabilirsin.',true);return}
+  pin=pn;put(LP,pn);
   if(!SHEET_URL){url=v;put(LU,v)}me=n;put(LM,n);
   rows.forEach(r=>{if(!r.by)r.by=n});save();
   showSet();render();say('Kaydedildi.');sync();
