@@ -157,15 +157,14 @@ button:disabled{opacity:.5;cursor:default}
     <div class="list" id="list"><p class="none">Yükleniyor…</p></div>
     <details class="set" id="set">
       <summary>Ayarlar <span id="setst"></span></summary>
-      <label class="f"><span>Adın (tabloda "Ekleyen" sütununa yazılır)</span><input id="me" autocomplete="name" placeholder="Örn. Emre"></label>
       <label class="f"><span>PIN (yöneticiden al)</span><input id="pin" type="password" autocomplete="off" inputmode="text" placeholder="••••••"></label>
       <label class="f"><span>Google Tablo bağlantısı (…/exec ile biter)</span><textarea id="surl" rows="2" placeholder="https://script.google.com/macros/s/…/exec"></textarea></label>
       <div class="acts"><button class="pri" type="button" id="setsave">Ayarları kaydet</button><button class="sec" type="button" id="settest">Bağlantıyı dene</button></div>
       <p class="tmsg" id="setmsg" role="status"></p>
     </details>
-    <p class="note">Kaydettiğin kartlar ortak Google tablosuna otomatik gönderilir. İnternet yoksa telefonda bekler, bağlantı gelince kendiliğinden gider.</p>
   </section>
 </main>
+<style>.foot{text-align:center;font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--mute);padding:28px 16px calc(28px + env(safe-area-inset-bottom))}</style>
 <style>
 .pend{display:flex;align-items:center;gap:10px;justify-content:space-between;background:var(--card);border-radius:10px;padding:8px 8px 8px 14px;margin:12px 0 0;box-shadow:0 0 0 1.5px var(--acc);font-size:14px;font-weight:600}
 .pend button{min-height:40px;font-size:14px}
@@ -173,7 +172,7 @@ button:disabled{opacity:.5;cursor:default}
 .badge.ok{background:light-dark(#e3f3e8,#12321f);color:light-dark(#1b6b3a,#8fd6a8)}
 .badge.wait{background:light-dark(#fdeedd,#3a2410);color:light-dark(#9a4b00,#f5b46b)}
 </style>
-<footer class="wrap note" style="padding-bottom:calc(24px + env(safe-area-inset-bottom))">Metin okuma telefonda yapılır. İlk taramada okuma dosyaları bir kere indirilir.</footer>
+<footer class="foot">SMW AUTOBLOK TÜRKİYE 2026</footer>
 
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -181,7 +180,7 @@ button:disabled{opacity:.5;cursor:default}
 <script>
 {
 // ▼▼ Kurulumda doldur: Google Apps Script web uygulaması adresi (PIN buraya yazılmaz) ▼▼
-const SHEET_URL = 'https://script.google.com/macros/s/AKfycbwFJWphXRmK9BwHE1suCa66rmIgUVGFmM0OKjwufIKJD-aPZ0Jv_Bu23GYiS0vMkxkM/exec';
+const SHEET_URL = '';
 // ▲▲ ------------------------------------------------------------------------------- ▲▲
 const F=['Ad','Sirket','Unvan','Telefon','Eposta','Adres','Web','SabitHat','Dahili','Soyad','Il','Ilce'];
 const COLS=['Ad','Soyad','Sirket','Unvan','Telefon','Dahili','SabitHat','Eposta','Adres','Il','Ilce','Web'],XCOLS=[...COLS,'Tarih'];
@@ -197,17 +196,16 @@ const get=(k,d='')=>{try{return localStorage.getItem(k)??d}catch{return d}};
 const put=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
 let rows=[],editId=null,filt='all',pendingDup=null,worker=null,showAll=false,syncing=false;
 try{rows=JSON.parse(get(LS,'[]'))}catch{rows=[]}
-let url=SHEET_URL||get(LU),me=get(LM),pin=get(LP);
+let url=SHEET_URL||get(LU),pin=get(LP);
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(rows))}catch{status('Telefon hafızasına yazılamadı.',true)}};
 const curVals=()=>{const o={};F.forEach(k=>o[k]=$(k).value.trim());return o};
 
 function showSet(){
-  $('setst').textContent=!url?'· Google tablo bağlı değil':!me?'· adını yaz':!pin?'· PIN gir':'· hazır';
+  $('setst').textContent=!url?'· Google tablo bağlı değil':!pin?'· PIN gir':'· hazır';
   if(SHEET_URL)$('surl').closest('label').hidden=true;
   if(document.activeElement!==$('surl'))$('surl').value=url;
-  if(document.activeElement!==$('me'))$('me').value=me;
   if(document.activeElement!==$('pin'))$('pin').value=pin;
-  if(!url||!me||!pin)$('set').open=true;
+  if(!url||!pin)$('set').open=true;
 }
 function render(){
   const q=low($('q').value);
@@ -253,7 +251,7 @@ async function sync(){
   const batch=rows.filter(r=>!r.sent);if(!batch.length)return;
   syncing=true;render();
   try{
-    await post({secret:pin,cards:batch.map(r=>({id:r.id,Ekleyen:r.by||me,...Object.fromEntries(F.map(k=>[k,r[k]||'']))}))});
+    await post({secret:pin,cards:batch.map(r=>({id:r.id,...Object.fromEntries(F.map(k=>[k,r[k]||'']))}))});
     const ids=new Set(batch.map(r=>r.id));rows.forEach(r=>{if(ids.has(r.id))r.sent=true});save();
     status(batch.length===1?'Kart tabloya gönderildi ✓':batch.length+' kart tabloya gönderildi ✓');
   }catch(err){
@@ -314,7 +312,7 @@ $('form').addEventListener('submit',e=>{
   const old=editId&&rows.find(r=>r.id===editId);
   const id=editId||('k'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
   // Düzenlenen kart tekrar gönderilir; tabloda aynı satır güncellenir
-  const rec={id,...o,Tarih:old?old.Tarih:today(),ts:old?old.ts:Date.now(),by:old?(old.by||me):me,sent:false};
+  const rec={id,...o,Tarih:old?old.Tarih:today(),ts:old?old.ts:Date.now(),sent:false};
   rows=[rec,...rows.filter(r=>r.id!==id)].sort((a,b)=>(b.ts||0)-(a.ts||0));save();resetForm();render();
   status(wasEdit?'Kart güncellendi.':'Kart kaydedildi.');
   if(url)sync();else status('Kart telefonda kaydedildi. Tabloya gitmesi için Ayarlar\'dan Google tablo bağlantısını gir.',true);
@@ -335,13 +333,12 @@ $('list').addEventListener('click',e=>{
 // --- Ayarlar ---
 $('setsave').addEventListener('click',()=>{
   const m=$('setmsg'),say=(t,e)=>{m.textContent=t;m.className='tmsg'+(e?' err':'')};
-  const v=$('surl').value.trim().replace(/\s+/g,''),n=$('me').value.trim(),pn=$('pin').value.trim();
+  const v=$('surl').value.trim().replace(/\s+/g,''),pn=$('pin').value.trim();
   if(v&&!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(v)){say('Bağlantı https://script.google.com/macros/s/…/exec biçiminde olmalı. Apps Script\'te "Dağıt → Yeni dağıtım" sonrası verilen Web uygulaması URL\'sini kopyala.',true);return}
-  if(!n){say('Adını yaz; tabloda kartı kimin eklediği görünsün.',true);return}
   if(!pn){say('PIN\'i gir. PIN\'i uygulamanın yöneticisinden alabilirsin.',true);return}
   pin=pn;put(LP,pn);
-  if(!SHEET_URL){url=v;put(LU,v)}me=n;put(LM,n);
-  rows.forEach(r=>{if(!r.by)r.by=n});save();
+  if(!SHEET_URL){url=v;put(LU,v)}
+  save();
   showSet();render();say('Kaydedildi.');sync();
 });
 $('settest').addEventListener('click',async()=>{
