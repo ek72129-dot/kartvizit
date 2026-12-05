@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#163a2c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kartvizit">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Kartvizit Tarayıcı</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sakin, işe yarar, telefonda tek elle kullanılan bir araç
+   IDEA: masadaki kartvizitlik — çekilen kart üstte, arşiv kartları altta dizili
+   PICTURE: kart oranında büyük tarama alanı; fotoğraf içine oturur
+   COLOUR and TYPE: kâğıt beyazı kartlar, derin yeşil masa, turuncu tek vurgu; Sora + Inter
+   LAYOUT: tek sütun, 640px'e kadar; tarama → alanlar → kaydet → arşiv */
+:root{color-scheme:light dark;--bg:light-dark(#e9efe9,#0d1813);--desk:light-dark(#163a2c,#0a2219);--card:light-dark(#fff,#16241e);--ink:light-dark(#14201b,#e7efe9);--mute:light-dark(#5b6b63,#9fb2a8);--line:light-dark(#d5ddd7,#27392f);--acc:#ff5a1f;--acc-ink:#fff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Sora,Inter,sans-serif;font-weight:600;line-height:1.1;margin:0;text-wrap:balance}
+.wrap{max-width:640px;margin:0 auto;padding:0 16px}
+button,input,textarea{font:inherit;font-size:16px}
+button{min-height:44px;border-radius:12px;border:0;padding:0 18px;font-weight:600;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible,label.scan:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+.pri{background:var(--acc);color:var(--acc-ink)}.sec{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+button:disabled{opacity:.5;cursor:default}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--desk);color:#eef5f0;padding:calc(22px + env(safe-area-inset-top)) 0 64px}
+.top h1{font-size:30px}.top p{margin:6px 0 0;color:#b9cfc3;font-size:15px}
+.scan{display:block;margin-top:-48px;aspect-ratio:1.75/1;background:var(--card);border-radius:14px;box-shadow:0 14px 30px -12px rgba(0,0,0,.45),0 0 0 1px var(--line);position:relative;overflow:hidden;cursor:pointer}
+.scan input{position:absolute;opacity:0;width:1px;height:1px}
+.scan img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:16px;color:var(--mute)}
+.empty b{display:block;color:var(--ink);font:600 19px Sora,sans-serif;margin:10px 0 2px}
+.empty svg{width:52px;height:52px}
+.corner{position:absolute;width:28px;height:28px;border:3px solid var(--acc)}
+.c1{top:12px;left:12px;border-right:0;border-bottom:0}.c2{top:12px;right:12px;border-left:0;border-bottom:0}.c3{bottom:12px;left:12px;border-right:0;border-top:0}.c4{bottom:12px;right:12px;border-left:0;border-top:0}
+.busy{position:absolute;inset:0;background:rgba(10,30,22,.62);color:#fff;display:none;place-items:center;font-weight:600}
+.busy.on{display:grid}.bar{position:absolute;left:0;right:0;height:3px;background:var(--acc);top:0;animation:sweep 1.6s ease-in-out infinite alternate}
+@keyframes sweep{to{top:calc(100% - 3px)}}
+.status{min-height:24px;margin:10px 2px 0;font-size:14px;color:var(--mute)}
+.status.err{color:#d23a10}
+</style>
+<header class="top"><div class="wrap">
+  <h1>Kartvizit Tarayıcı</h1>
+  <p>Kartı çek, bilgiler kendiliğinden dolsun, kontrol et ve kaydet. Giriş gerekmez.</p>
+</div></header>
+<main class="wrap">
+  <label class="scan" id="scan">
+    <input type="file" id="file" accept="image/*" capture="environment" aria-label="Kartvizit fotoğrafı çek veya seç">
+    <span class="corner c1"></span><span class="corner c2"></span><span class="corner c3"></span><span class="corner c4"></span>
+    <div class="empty" id="empty"><div>
+      <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="5" y="13" width="38" height="27" rx="5"/><path d="M17 13l3-5h8l3 5"/><circle cx="24" cy="26" r="7"/></svg>
+      <b>Kartviziti çek</b>Dokun: kamera açılır ya da galeriden seç
+    </div></div>
+    <img id="prev" alt="" hidden>
+    <div class="busy" id="busy"><span class="bar"></span><span id="busyt">Kart okunuyor…</span></div>
+  </label>
+  <p class="status" id="status" role="status"></p>
+
+<style>
+.form{background:var(--card);border-radius:14px;padding:18px 16px;margin-top:6px;box-shadow:0 0 0 1px var(--line)}
+.form h2{font-size:20px;margin-bottom:12px}
+.f{display:block;margin-bottom:12px}.f span{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bottom:4px}
+.f input,.f textarea{width:100%;min-height:44px;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+.f textarea{min-height:68px;resize:vertical}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+@media(max-width:480px){.two{grid-template-columns:minmax(0,1fr)}}
+.acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:4px}.acts .pri{flex:1}
+</style>
+  <form class="form" id="form" autocomplete="off">
+    <h2 id="ftitle">Yeni kartvizit</h2>
+    <div class="two">
+      <label class="f"><span>Ad</span><input id="Ad"></label>
+      <label class="f"><span>Soyad</span><input id="Soyad"></label>
+      <label class="f"><span>Şirket</span><input id="Sirket"></label>
+      <label class="f"><span>Unvan</span><input id="Unvan"></label>
+      <label class="f"><span>Cep telefonu</span><input id="Telefon" type="tel"></label>
+      <label class="f"><span>Sabit hat</span><input id="SabitHat" type="tel"></label>
+      <label class="f"><span>Dahili</span><input id="Dahili" inputmode="numeric"></label>
+      <label class="f"><span>E-posta</span><input id="Eposta" inputmode="email" autocapitalize="off"></label>
+    </div>
+    <label class="f"><span>Websitesi</span><input id="Web" inputmode="url" autocapitalize="off"></label>
+    <label class="f"><span>Adres</span><textarea id="Adres" rows="2"></textarea></label>
+    <div class="acts">
+      <button class="pri" type="submit" id="save">Kaydet</button>
+      <button class="sec" type="button" id="clear">Temizle</button>
+    </div>
+  </form>
+
+<style>
+.arch{margin:28px 0 40px}
+.ahead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.ahead h2{font-size:22px}.ahead .n{color:var(--mute);font:500 15px Inter}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+.search{width:100%;min-height:44px;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);margin-bottom:12px}
+.list{display:grid;gap:10px}
+.item{background:var(--card);border-radius:12px;padding:14px 14px 12px;box-shadow:0 0 0 1px var(--line);border-left:5px solid var(--acc)}
+.item .nm{font:600 17px Sora,sans-serif}.item .co{color:var(--mute);font-size:14px}
+.item .ct{margin-top:6px;font-size:14px;overflow-wrap:anywhere}
+.item .row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px}
+.item .dt{font-size:13px;color:var(--mute);white-space:nowrap}
+.item .row div{display:flex;gap:6px}.item button{min-height:40px;padding:0 12px;font-size:14px}
+.none{color:var(--mute);text-align:center;padding:24px 8px;border:1.5px dashed var(--line);border-radius:12px}
+.note{font-size:13px;color:var(--mute);margin-top:12px}
+.item a.send{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border-radius:12px;background:var(--acc);color:var(--acc-ink);font-weight:600;font-size:14px;text-decoration:none}
+.item a.send.done{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.item .row div{flex-wrap:wrap;justify-content:flex-end}
+.set{margin-top:16px;background:var(--card);border-radius:12px;padding:12px 14px;box-shadow:0 0 0 1px var(--line)}
+.set summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center;gap:8px}
+.set p{font-size:14px;color:var(--mute)}.set code{font-weight:600;color:var(--ink)}
+  .tmsg{margin:10px 0 0;font-size:14px;font-weight:500}.tmsg.err{color:#d23a10}
+#setst{font-weight:500;font-size:13px;color:var(--mute)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.chips button{min-height:38px;padding:0 14px;border-radius:999px;font-size:14px;background:var(--card);color:var(--ink);border:1.5px solid var(--line)}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.item .by{color:var(--mute)}
+</style>
+  <section class="arch">
+    <div class="ahead">
+      <h2>Kayıtlı kartlar <span class="n" id="count"></span></h2>
+      <div class="tools">
+        <button class="sec" type="button" id="copy">Excel için kopyala</button>
+        <button class="pri" type="button" id="xlsx" hidden>Excel indir</button>
+      </div>
+    </div>
+    <input class="search" id="q" type="search" placeholder="Ad, şirket veya e-postada ara" aria-label="Kayıtlarda ara">
+    <div class="chips" id="chips"><button type="button" data-f="all" aria-pressed="true">Tümü</button><button type="button" data-f="unsent" aria-pressed="false">Excel'e gönderilmeyenler</button></div>
+    <div class="list" id="list"><p class="none">Yükleniyor…</p></div>
+    <details class="set" id="set">
+      <summary>Excel'e gönderme ayarı <span id="setst"></span></summary>
+      <div id="setedit">
+      <p>Microsoft Forms'ta "..." → <b>Önceden doldurulmuş URL'yi al</b> seç. Alanlara <code>AAA</code> (Ad), <code>BBB</code> (Şirket), <code>CCC</code> (Unvan), <code>DDD</code> (Telefon), <code>EEE</code> (E-posta), <code>FFF</code> (Adres), <code>GGG</code> (Websitesi), <code>HHH</code> (Sabit Hat), <code>III</code> (Dahili), <code>JJJ</code> (Soyad) yaz, oluşan bağlantıyı kopyalayıp buraya yapıştır.</p>
+      <label class="f"><span>Önceden doldurulmuş form bağlantısı</span><textarea id="tpl" rows="3" placeholder="https://forms.office.com/...&amp;r...=AAA..."></textarea></label>
+      <div class="acts"><button class="pri" type="button" id="tplsave">Bağlantıyı kaydet</button></div>
+      <p class="tmsg" id="tplmsg" role="status"></p>
+      </div>
+    </details>
+    <p class="note">Kartlar bu telefonda saklanır; ortak kayıt yeri Forms'un Excel'idir. </p>
+    <p class="note" id="snote">"Excel için kopyala" kartları şu sırayla kopyalar: Ad, Soyad, Şirket, Unvan, Telefon, Dahili, Sabit Hat, E-posta, Adres, Websitesi (formdaki sırayla). Excel'de ilk boş satırın Ad hücresine yapıştır.</p>
+  </section>
+</main>
+<footer class="wrap note" style="padding-bottom:calc(24px + env(safe-area-inset-bottom))">Metin okuma telefonda yapılır (Tesseract). İlk taramada okuma dosyaları bir kere indirilir.</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="parse.js"></script>
+<script>
+{
+// ▼▼ Form bağlantını buraya yapıştırırsan tüm telefonlarda hazır gelir (isteğe bağlı) ▼▼
+const FORM_LINK = '';
+// ▲▲ ------------------------------------------------------------------------------- ▲▲
+const F=['Ad','Sirket','Unvan','Telefon','Eposta','Adres','Web','SabitHat','Dahili','Soyad'];
+const PH=['AAA','BBB','CCC','DDD','EEE','FFF','GGG','HHH','III','JJJ'];
+const COLS=['Ad','Soyad','Sirket','Unvan','Telefon','Dahili','SabitHat','Eposta','Adres','Web'],XCOLS=[...COLS,'Tarih'];
+const LS='kartvizitler',LT='kartvizitler_tpl';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fullName=r=>[r.Ad,r.Soyad].filter(Boolean).join(' ');
+const digits=s=>String(s||'').replace(/\D/g,'').replace(/^90/,'0').slice(-10);
+const low=s=>String(s||'').trim().toLocaleLowerCase('tr');
+const today=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return p(d.getDate())+'.'+p(d.getMonth()+1)+'.'+d.getFullYear()};
+const status=(t,err)=>{$('status').textContent=t||'';$('status').className='status'+(err?' err':'')};
+let rows=[],editId=null,filt='all',pendingDup=null,tpl='',worker=null;
+try{rows=JSON.parse(localStorage.getItem(LS)||'[]')}catch{rows=[]}
+try{tpl=localStorage.getItem(LT)||FORM_LINK}catch{tpl=FORM_LINK}
+const save=()=>{try{localStorage.setItem(LS,JSON.stringify(rows))}catch{status('Telefon hafızasına yazılamadı.',true)}};
+const formUrl=r=>PH.reduce((u,p,i)=>u.split(p).join(encodeURIComponent(String(r[F[i]]||'').replace(/"/g,"'"))),tpl);
+function showTpl(){const miss=[['JJJ','Soyad'],['GGG','Websitesi'],['HHH','Sabit Hat'],['III','Dahili']].filter(([p])=>!tpl.includes(p)).map(x=>x[1]);$('setst').textContent=!tpl?'· kurulmadı':miss.length?'· bağlantıda eksik: '+miss.join(', '):'· hazır';if(document.activeElement!==$('tpl'))$('tpl').value=tpl}
+
+function render(){
+  const q=low($('q').value);
+  const vis=rows.filter(r=>(filt==='all'||(filt==='unsent'&&!r.sent))&&(!q||F.some(k=>low(r[k]).includes(q))));
+  $('count').textContent=rows.length?'· '+rows.length:'';
+  $('list').innerHTML=vis.length?vis.map(r=>`<article class="item">
+    <div class="nm">${esc(fullName(r))||'(isimsiz)'}</div>
+    <div class="co">${esc([r.Unvan,r.Sirket].filter(Boolean).join(' · '))}</div>
+    <div class="ct">${esc([r.Telefon,r.SabitHat&&(r.SabitHat+(r.Dahili?' (dahili '+r.Dahili+')':'')),r.Eposta].filter(Boolean).join('  ·  '))}</div>
+    <div class="row"><span class="dt">${esc(r.Tarih)}</span><div>
+      ${tpl?`<a class="send${r.sent?' done':''}" href="${esc(formUrl(r))}" target="_blank" rel="noopener" data-send="${esc(r.id)}">${r.sent?'Tekrar gönder':'Excel\'e gönder'}</a>`:''}
+      <button class="sec" data-ed="${esc(r.id)}">Düzenle</button>
+      <button class="sec" data-del="${esc(r.id)}">Sil</button></div></div>
+  </article>`).join(''):`<p class="none">${rows.length?'Bu filtreye uyan kart yok.':'Henüz kart yok. Yukarıdan ilk kartviziti çek.'}</p>`;
+}
+function fill(o){F.forEach(k=>{$(k).value=o[k]||''})}
+function resetForm(){$('form').reset();editId=null;pendingDup=null;$('ftitle').textContent='Yeni kartvizit';$('save').textContent='Kaydet';$('prev').hidden=true;$('empty').hidden=false;$('file').value=''}
+
+// Görseli OCR için hazırla: büyüt/küçült + gri tona çevir
+async function prep(file){
+  const url=URL.createObjectURL(file);
+  try{
+    const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=url});
+    const long=Math.max(img.width,img.height),s=Math.min(2.5,2000/long);
+    const c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);
+    const x=c.getContext('2d');x.drawImage(img,0,0,c.width,c.height);
+    const d=x.getImageData(0,0,c.width,c.height),p=d.data;
+    for(let i=0;i<p.length;i+=4){const g=.299*p[i]+.587*p[i+1]+.114*p[i+2];const v=Math.max(0,Math.min(255,(g-128)*1.35+128));p[i]=p[i+1]=p[i+2]=v}
+    x.putImageData(d,0,0);
+    return c;
+  }finally{URL.revokeObjectURL(url)}
+}
+async function getWorker(){
+  if(worker)return worker;
+  if(!window.Tesseract)throw new Error('lib');
+  worker=await Tesseract.createWorker(['tur','eng'],1,{logger:m=>{if(m.status==='loading language traineddata'||m.status==='loading tesseract core')$('busyt').textContent='Okuma dosyaları indiriliyor… %'+Math.round((m.progress||0)*100);else if(m.status==='recognizing text')$('busyt').textContent='Kart okunuyor… %'+Math.round((m.progress||0)*100)}});
+  return worker;
+}
+$('file').addEventListener('change',async e=>{
+  const f=e.target.files[0];if(!f)return;
+  $('prev').src=URL.createObjectURL(f);$('prev').hidden=false;$('empty').hidden=true;
+  $('busyt').textContent='Kart okunuyor…';$('busy').classList.add('on');status('');
+  try{
+    const c=await prep(f);
+    const w=await getWorker();
+    const {data}=await w.recognize(c);
+    const v=parseCard(data.text);
+    fill(v);
+    status(Object.values(v).some(Boolean)?'Okundu. Bilgileri kontrol et, yanlış olanı düzelt ve Kaydet\'e bas.':'Metin okunamadı. Kartı düz, aydınlık ve yakından tekrar çek ya da elle gir.',!Object.values(v).some(Boolean));
+  }catch(err){
+    status(err&&err.message==='lib'?'Okuma kütüphanesi yüklenemedi. İnternet bağlantını kontrol et.':'Kart okunamadı. Daha net bir fotoğraf dene ya da bilgileri elle gir.',true);
+  }finally{$('busy').classList.remove('on')}
+});
+
+$('form').addEventListener('submit',e=>{
+  e.preventDefault();
+  const o={};F.forEach(k=>o[k]=$(k).value.trim());
+  if(!o.Ad&&!o.Soyad&&!o.Sirket){status('En azından ad, soyad ya da şirket gir.',true);return}
+  if(!editId){
+    const dup=rows.find(r=>(o.Eposta&&low(r.Eposta)===low(o.Eposta))||(digits(o.Telefon).length>=10&&digits(r.Telefon)===digits(o.Telefon))||(o.Ad&&o.Soyad&&low(r.Ad)===low(o.Ad)&&low(r.Soyad)===low(o.Soyad)&&low(r.Sirket)===low(o.Sirket)));
+    if(dup&&pendingDup!==dup.id){pendingDup=dup.id;status('Bu kişi zaten kayıtlı: '+(fullName(dup)||dup.Sirket)+' ('+dup.Tarih+'). Yine de kaydetmek için Kaydet\'e tekrar bas.',true);return}
+  }
+  const old=editId&&rows.find(r=>r.id===editId);
+  const id=editId||('k'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
+  const rec={id,...o,Tarih:old?old.Tarih:today(),ts:old?old.ts:Date.now(),sent:old?!!old.sent:false};
+  rows=[rec,...rows.filter(r=>r.id!==id)].sort((a,b)=>(b.ts||0)-(a.ts||0));save();render();
+  status(editId?'Kart güncellendi.':'Kart kaydedildi.');resetForm();
+});
+$('clear').addEventListener('click',()=>{resetForm();status('')});
+$('q').addEventListener('input',render);
+$('chips').addEventListener('click',e=>{const b=e.target.closest('button[data-f]');if(!b)return;filt=b.dataset.f;$('chips').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));render()});
+
+$('tplsave').addEventListener('click',()=>{
+  const m=$('tplmsg'),say=(t,e)=>{m.textContent=t;m.className='tmsg'+(e?' err':'')};
+  const v=$('tpl').value.trim().replace(/\s+/g,'');
+  if(v){
+    if(!/^https:\/\/forms\.(office\.com|cloud\.microsoft)\//i.test(v)){say('Bu bir Microsoft Forms bağlantısı gibi görünmüyor. Bağlantı https://forms. ile başlamalı.',true);return}
+    if(/\/r\//i.test(v)&&!v.includes('AAA')){say('Bu kısaltılmış bir bağlantı. Uzun bağlantıyı kopyala.',true);return}
+    const miss=PH.slice(0,6).filter(p=>!v.includes(p));
+    if(miss.length){say('Bağlantıda şu değerler yok: '+miss.join(', ')+'. Önceden doldurulmuş URL ekranında alanlara bu değerleri yazıp bağlantıyı yeniden al.',true);return}
+  }
+  tpl=v;try{localStorage.setItem(LT,v)}catch{}
+  showTpl();render();say(v?'Kaydedildi. Kartlarda "Excel\'e gönder" butonu çıktı.':'Form bağlantısı kaldırıldı.');
+});
+$('list').addEventListener('click',e=>{
+  const a=e.target.closest('a[data-send]');
+  if(a){const r=rows.find(x=>x.id===a.dataset.send);if(r&&!r.sent){r.sent=true;save();setTimeout(render,300)}return}
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.ed){const r=rows.find(x=>x.id===b.dataset.ed);if(!r)return;fill(r);editId=r.id;$('ftitle').textContent='Kartı düzenle';$('save').textContent='Güncelle';$('form').scrollIntoView({behavior:'smooth'});return}
+  if(b.dataset.del){
+    if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Emin misin?';setTimeout(()=>{if(b.isConnected){b.dataset.sure='';b.textContent='Sil'}},3000);return}
+    rows=rows.filter(r=>r.id!==b.dataset.del);save();render();status('Kart silindi.');
+  }
+});
+
+const ordered=()=>[...rows].sort((a,b)=>(a.ts||0)-(b.ts||0));
+$('copy').addEventListener('click',async()=>{
+  if(!rows.length){status('Kopyalanacak kart yok.',true);return}
+  const clean=v=>String(v||'').replace(/[\t\r\n]+/g,' ');
+  const tsv=ordered().map(r=>COLS.map(k=>clean(r[k])).join('\t')).join('\n');
+  try{await navigator.clipboard.writeText(tsv);status(rows.length+' kart kopyalandı. Excel\'de ilk boş satırın Ad hücresine yapıştır.')}
+  catch{status('Kopyalama engellendi.',true)}
+});
+$('xlsx').hidden=false;
+$('xlsx').addEventListener('click',()=>{
+  if(!rows.length){status('İndirilecek kart yok.',true);return}
+  if(!window.XLSX){status('Excel kütüphanesi yüklenemedi; "Excel için kopyala"yı kullan.',true);return}
+  const ws=XLSX.utils.json_to_sheet(ordered().map(r=>Object.fromEntries(XCOLS.map(k=>[k,r[k]||'']))),{header:XCOLS});
+  ws['!cols']=[16,16,24,20,18,8,18,28,40,24,12].map(w=>({wch:w}));
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Kartvizitler');
+  XLSX.writeFile(wb,'Kartvizitler '+today()+'.xlsx');status('Excel dosyası indirildi.');
+});
+
+showTpl();render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
