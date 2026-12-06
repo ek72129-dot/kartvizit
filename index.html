@@ -6,12 +6,12 @@
 <meta name="theme-color" content="#002855">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Kartvizit">
+<meta name="apple-mobile-web-app-title" content="SMWATR Kartvizit">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Kartvizit Tarayıcı</title>
+<title>SMWATR Kartvizit Okuyucu</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -44,9 +44,13 @@ button:disabled{opacity:.5;cursor:default}
 <body>
 
 <style>
-.top{padding:calc(26px + env(safe-area-inset-top)) 0 18px}
-.top h1{font-size:30px;color:var(--ink)}.top p{margin:6px 0 0;color:var(--mute);font-size:15px}
-.top .brand{display:inline-block;width:34px;height:4px;background:var(--acc);margin-bottom:12px}
+.top{padding:calc(24px + env(safe-area-inset-top)) 0 18px;text-align:center}
+.top h1{font-size:clamp(22px,6vw,28px);color:var(--ink)}
+.logo{display:block;margin:0 auto 12px;height:52px;width:auto}
+.logo.w{display:none}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .logo.n{display:none}:root:not([data-theme=light]) .logo.w{display:block}}
+:root[data-theme=dark] .logo.n{display:none}:root[data-theme=dark] .logo.w{display:block}
+
 .scan{display:block;margin:8px 8px 0;aspect-ratio:85/55;background:var(--desk);border-radius:6px;outline:1.5px dashed var(--mute);outline-offset:7px;box-shadow:0 18px 34px -14px rgba(0,30,70,.55);position:relative;overflow:hidden;cursor:pointer}
 .scan input{position:absolute;opacity:0;width:1px;height:1px}
 .scan img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -63,8 +67,9 @@ button:disabled{opacity:.5;cursor:default}
 .status.err{color:#d23a10}
 </style>
 <header class="top"><div class="wrap">
-  <span class="brand"></span>
-  <h1>Kartvizit Tarayıcı</h1>
+  <img class="logo n" src="logo-navy.png" alt="SMW Autoblok">
+  <img class="logo w" src="logo-white.png" alt="SMW Autoblok">
+  <h1>SMWATR Kartvizit Okuyucu</h1>
 </div></header>
 <main class="wrap">
   <label class="scan" id="scan">
@@ -73,7 +78,7 @@ button:disabled{opacity:.5;cursor:default}
     <div class="empty" id="empty"><div>
       <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="5" y="13" width="38" height="27" rx="5"/><path d="M17 13l3-5h8l3 5"/><circle cx="24" cy="26" r="7"/></svg>
       <b>Kartviziti çek</b>Kamera açılır ya da galeriden seç
-    </div><small>dokun ve tara</small></div>
+    </div><img class="clogo" src="logo-white.png" alt=""><small>dokun ve tara</small></div>
     <img id="prev" alt="" hidden>
     <div class="busy" id="busy"><span class="bar"></span><span id="busyt">Kart okunuyor…</span></div>
   </label>
@@ -168,6 +173,8 @@ button:disabled{opacity:.5;cursor:default}
 <style>
 .pend{display:flex;align-items:center;gap:10px;justify-content:space-between;background:var(--card);border-radius:10px;padding:8px 8px 8px 14px;margin:12px 0 0;box-shadow:0 0 0 1.5px var(--acc);font-size:14px;font-weight:600}
 .pend button{min-height:40px;font-size:14px}
+.pend[hidden]{display:none}
+.scan img.clogo{inset:auto;left:48px;bottom:14px;width:auto;height:22px;object-fit:contain;opacity:.95}
 .badge{display:inline-flex;align-items:center;min-height:32px;padding:0 10px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap}
 .badge.ok{background:light-dark(#e3f3e8,#12321f);color:light-dark(#1b6b3a,#8fd6a8)}
 .badge.wait{background:light-dark(#fdeedd,#3a2410);color:light-dark(#9a4b00,#f5b46b)}
@@ -180,7 +187,7 @@ button:disabled{opacity:.5;cursor:default}
 <script>
 {
 // ▼▼ Kurulumda doldur: Google Apps Script web uygulaması adresi (PIN buraya yazılmaz) ▼▼
-const SHEET_URL = 'https://script.google.com/macros/s/AKfycbwFJWphXRmK9BwHE1suCa66rmIgUVGFmM0OKjwufIKJD-aPZ0Jv_Bu23GYiS0vMkxkM/exec';
+const SHEET_URL = '';
 // ▲▲ ------------------------------------------------------------------------------- ▲▲
 const F=['Ad','Sirket','Unvan','Telefon','Eposta','Adres','Web','SabitHat','Dahili','Soyad','Il','Ilce'];
 const COLS=['Ad','Soyad','Sirket','Unvan','Telefon','Dahili','SabitHat','Eposta','Adres','Il','Ilce','Web'],XCOLS=[...COLS,'Tarih'];
